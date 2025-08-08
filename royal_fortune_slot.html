@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Classic Casino Slot Machine</title>
+<style>
+  :root{
+    --bg:#08121a;
+    --gold:#d6a73c;
+    --panel:#0b2532;
+    --glass: rgba(255,255,255,0.06);
+    --accent: #ff4d4d;
+    --green: #4cd964;
+  }
+  body{background: radial-gradient(circle at 10% 10%, #0b2b3a 0%, var(--bg) 40%);font-family: "Segoe UI", Roboto, Helvetica, Arial; color:#fff; margin:0; padding:30px; display:flex; align-items:flex-start; justify-content:center;}
+  .machine{width:980px; background: linear-gradient(180deg,#071f2b, #082a36); border-radius:18px; box-shadow: 0 20px 60px rgba(0,0,0,0.7); padding:20px; border:4px solid rgba(214,167,60,0.06); position:relative;}
+  .top-row{display:flex; gap:16px; align-items:center; margin-bottom:12px;}
+  .marquee{flex:1; background:linear-gradient(90deg,#0f3b55,#073045); padding:8px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.03); display:flex; align-items:center; gap:12px;}
+  .marquee .title{font-weight:700; color:var(--gold); letter-spacing:1px; font-size:18px;}
+  .lights{display:flex; gap:6px;}
+  .light{width:12px; height:12px; border-radius:50%; background:#222; box-shadow:0 0 8px rgba(0,0,0,0.6) inset;}
+  .light.on{background:var(--gold); box-shadow:0 0 10px rgba(214,167,60,0.9);}
+  .controls{display:flex; gap:12px;}
+  .panel{background:var(--panel); padding:12px; border-radius:10px; min-width:220px; text-align:center;}
+  .panel h3{margin:0 0 6px 0; font-size:13px; color:#cfe9ff;}
+  .balance{font-size:24px; font-weight:700; color:var(--green); margin-bottom:6px;}
+  .bet{font-size:18px; color:#fff; opacity:0.9;}
+  .btn{background:linear-gradient(180deg,var(--gold),#b6812e); padding:10px 18px; border-radius:8px; color:#04161a; font-weight:800; cursor:pointer; border:2px solid rgba(0,0,0,0.15); box-shadow: 0 6px 0 rgba(0,0,0,0.35);}
+  .btn:active{transform:translateY(2px); box-shadow:none;}
+  .machine-body{display:flex; gap:18px;}
+  .reels{background:linear-gradient(180deg,#021520,#023040); border-radius:12px; padding:12px; box-shadow: inset 0 6px 20px rgba(0,0,0,0.6);}
+  .reel-strip{width:120px; height:198px; overflow:hidden; border-radius:8px; margin:6px; background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01)); border:2px solid rgba(255,255,255,0.03); display:inline-block; vertical-align:top; position:relative;}
+  .symbols{position:absolute; top:0; left:0; right:0; transition:transform 700ms cubic-bezier(.18,.78,.26,1);}
+  .cell{height:66px; display:flex; align-items:center; justify-content:center; font-size:36px; text-shadow: 0 2px 0 rgba(0,0,0,0.6);}
+  .payline-overlay{position:absolute; inset:0; pointer-events:none;}
+  .payline{stroke-width:4; stroke:rgba(255,255,255,0.06); stroke-linecap:round;}
+  .payline.show{stroke:var(--accent); stroke-opacity:0.9; filter:drop-shadow(0 0 6px rgba(255,77,77,0.6));}
+  .info{margin-left:10px; width:340px;}
+  .log{height:140px; overflow:auto; background:rgba(0,0,0,0.18); padding:8px; border-radius:8px; font-size:13px; color:#def7ff;}
+  .big-win{position:absolute; left:50%; top:10%; transform:translateX(-50%); background: linear-gradient(90deg,#ffdd66,#ff8a4d); color:#3a1a00; font-weight:900; padding:10px 20px; border-radius:10px; box-shadow: 0 10px 30px rgba(255,138,77,0.25); display:none;}
+  .big-win.show{display:block; animation:pop 1s ease;}
+  @keyframes pop {0%{transform:translateX(-50%) scale(0.6)} 60%{transform:translateX(-50%) scale(1.05)} 100%{transform:translateX(-50%) scale(1)}}
+  .footer{display:flex; gap:12px; margin-top:12px; align-items:center;}
+  .small{font-size:12px; opacity:0.8;}
+  .lights-row{display:flex; gap:8px; align-items:center;}
+  .scatter-badge{background:linear-gradient(180deg,#ff4d4d,#d22); padding:6px 10px; border-radius:6px; font-weight:800; color:#fff; box-shadow:0 6px 0 rgba(0,0,0,0.3);}
+  /* Confetti */
+  .confetti-piece{position:absolute; width:10px; height:14px; opacity:0; transform-origin:center; }
+</style>
+</head>
+<body>
+<div class="machine" role="application" aria-label="Classic slot machine">
+  <div class="big-win" id="bigWin">BIG WIN!</div>
+  <div class="top-row">
+    <div class="marquee">
+      <div style="display:flex;flex-direction:column">
+        <div class="title">Royal Fortune — Classic Edition</div>
+        <div class="small" style="opacity:0.9">5x3 • 20 paylines • Scatter Free Spins</div>
+      </div>
+      <div style="margin-left:auto" class="lights" id="lights">
+        <div class="light on"></div><div class="light"></div><div class="light"></div><div class="light"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="panel">
+        <h3>Balance</h3>
+        <div class="balance" id="balance">£100.00</div>
+        <div class="small">Bet per spin: <strong id="betDisplay">£1</strong></div>
+        <div style="margin-top:8px;"><button class="btn" id="spinBtn">SPIN</button></div>
+      </div>
+      <div class="panel info">
+        <h3>Game Info</h3>
+        <div class="small">Free Spins: <span id="freeSpins">0</span> • Multiplier: <strong id="fsMul">1.5x</strong></div>
+        <div style="height:8px"></div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="machine-body">
+    <div class="reels" id="reelArea" aria-hidden="false">
+      <!-- 5 reel strips -->
+      <div style="position:relative; display:inline-block; padding:8px; background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent); border-radius:10px;">
+        <div style="display:flex; align-items:center;">
+          <div class="reel-strip" data-reel="0"><div class="symbols" id="symbols-0"></div></div>
+          <div class="reel-strip" data-reel="1"><div class="symbols" id="symbols-1"></div></div>
+          <div class="reel-strip" data-reel="2"><div class="symbols" id="symbols-2"></div></div>
+          <div class="reel-strip" data-reel="3"><div class="symbols" id="symbols-3"></div></div>
+          <div class="reel-strip" data-reel="4"><div class="symbols" id="symbols-4"></div></div>
+          <svg class="payline-overlay" width="700" height="220" viewBox="0 0 700 220" style="position:absolute; left:72px; top:44px;">
+            <!-- paylines drawn as paths; we'll toggle classes to show winning lines -->
+            <path id="line0" class="payline" d="M20 110 L680 110" />
+            <path id="line1" class="payline" d="M20 44 L680 44" />
+            <path id="line2" class="payline" d="M20 176 L680 176" />
+            <!-- a few zigzag ones -->
+            <path id="line3" class="payline" d="M20 44 L180 110 L340 176 L500 110 L680 44" />
+            <path id="line4" class="payline" d="M20 176 L180 110 L340 44 L500 110 L680 176" />
+            <!-- more lines (up to 20) drawn but initially subtle -->
+            <!-- We'll only highlight relevant ones -->
+          </svg>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    <div class="small">Paytable preview — A:5x=200, B:5x=80, C:5x=50, Scatter 3+ = free spins</div>
+    <div style="margin-left:auto" class="lights-row">
+      <div class="scatter-badge" id="scatterBadge">SCATTER</div>
+    </div>
+  </div>
+</div>
+
+<!-- Confetti container -->
+<div id="confettiContainer" style="position:fixed; inset:0; pointer-events:none;"></div>
+
+<script>
+// SYMBOLS, REEL STRIPS & PAYTABLE (tuned for fun)
+const SYMBOLS = ['A','B','C','D','E','F','G','H','I','J','S']; // S = scatter
+const reelStrips = [
+  "AAAAABBBBCCCCCCDDDDDEEEEESFFFFFFGGGGGGHHHHIIJJJJ".split(''),
+  "AAAABBBBCCCCCCDDDDDEEEEESFFFFFFGGGGGGHHHHIIJJJJJ".split(''),
+  "AAAAABBBBCCCCCCDDDDDEEEEESFFFFFFGGGGGHHHHIIJJJJJ".split(''),
+  "AAAABBBBCCCCCCDDDDDEEEEESFFFFFFGGGGGGHHHHIIJJJJ".split(''),
+  "AAAAABBBBCCCCCCDDDDDEEEEESFFFFFFGGGGGHHHHIIJJJJ".split('')
+];
+
+const PAYTABLE = {
+  'A': {3:15, 4:50, 5:200},
+  'B': {3:8, 4:25, 5:80},
+  'C': {3:5, 4:15, 5:50},
+  'D': {3:4, 4:10, 5:40},
+  'E': {3:3, 4:8, 5:25},
+  'F': {3:2, 4:5, 5:15},
+  'G': {3:2, 4:4, 5:10},
+  'H': {3:1, 4:3, 5:8},
+  'I': {3:1, 4:2, 5:6},
+  'J': {3:1, 4:2, 5:5},
+};
+
+const scatterSymbol = 'S';
+const freeSpinBase = 8;
+const freeSpinRetriggerCount = 3;
+const freeSpinRetriggerBonus = 4;
+const freeSpinMultiplier = 1.5;
+const paylines = [
+  [1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],
+  [0,1,2,1,0],[2,1,0,1,2],[0,0,1,0,0],
+  [2,2,1,2,2],[1,0,0,0,1],[1,2,2,2,1],[0,1,1,1,0],
+  [2,1,1,1,2],[1,1,0,1,1],[1,1,2,1,1],[0,2,0,2,0],
+  [2,0,2,0,2],[0,1,0,1,0],[2,1,2,1,2],[1,0,2,0,1],[1,2,0,2,1],[0,2,2,2,0]
+];
+
+// UI elements
+const balanceEl = document.getElementById('balance');
+const spinBtn = document.getElementById('spinBtn');
+const logEl = document.getElementById('log');
+const freeSpinsEl = document.getElementById('freeSpins');
+const fsMulEl = document.getElementById('fsMul');
+const bigWinEl = document.getElementById('bigWin');
+const confettiContainer = document.getElementById('confettiContainer');
+let balance = 100.0;
+let bet = 1.0;
+let freeSpins = 0;
+let isSpinning = false;
+
+function money(v){ return '£' + v.toFixed(2); }
+function log(msg){ logEl.innerHTML = msg + '<br>' + logEl.innerHTML; }
+
+// initialize reels DOM
+for(let r=0;r<5;r++){
+  const symDiv = document.getElementById('symbols-'+r);
+  // create 30 cells for each reel (circular)
+  for(let i=0;i<30;i++){
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.textContent = ' ';
+    symDiv.appendChild(cell);
+  }
+}
+
+// fill starting symbols
+function getWindowFromReel(reel, start){
+  const arr = [];
+  for(let i=0;i<3;i++){
+    arr.push(reel[(start + i) % reel.length]);
+  }
+  return arr;
+}
+
+function renderReelSymbols(reelIndex, offsetIndex){
+  const symDiv = document.getElementById('symbols-'+reelIndex);
+  const reel = reelStrips[reelIndex];
+  // fill from offsetIndex to offsetIndex+30
+  for(let i=0;i<30;i++){
+    const sym = reel[(offsetIndex + i) % reel.length];
+    symDiv.children[i].textContent = symSymbol(sym);
+  }
+  // instantly position so we can animate
+  symDiv.style.transition = 'none';
+  symDiv.style.transform = 'translateY(' + (-offsetIndex*66) + 'px)';
+}
+
+function symSymbol(s){
+  // return emoji or styled symbol for visual flair
+  const map = {
+    'A':'💎','B':'🍒','C':'🔔','D':'🍀','E':'⭐','F':'7️⃣','G':'🍋','H':'👑','I':'📦','J':'🔶','S':'🟣'
+  };
+  return map[s] || s;
+}
+
+// seed initial positions
+let reelOffsets = [0,3,6,9,12];
+for(let r=0;r<5;r++) renderReelSymbols(r, reelOffsets[r]);
+
+// SPIN logic
+function spinOnce(){
+  if(isSpinning) return;
+  isSpinning = true;
+  spinBtn.disabled = true;
+  let currentBet = bet;
+  if(freeSpins > 0){
+    currentBet = 0;
+    freeSpins--;
+    freeSpinsEl.textContent = freeSpins;
+    log('Using 1 free spin — Free spins remaining: ' + freeSpins);
+  } else {
+    balance -= bet;
+    updateBalance();
+  }
+  // randomize target offsets & durations per reel
+  const targetOffsets = [];
+  const durations = [];
+  for(let r=0;r<5;r++){
+    const steps = Math.floor(Math.random()*20) + 30 + r*6; // stagger
+    targetOffsets[r] = (reelOffsets[r] + steps) % reelStrips[r].length;
+    durations[r] = 800 + r*160 + Math.random()*300;
+  }
+  // animate by shifting transform on .symbols for each reel
+  // but first populate symbols DOM so there's no visual jump
+  for(let r=0;r<5;r++){
+    // fill beyond 30 cells for smoother motion by adjusting offset
+    const offs = Math.floor(Math.random()*reelStrips[r].length);
+    renderReelSymbols(r, offs);
+    reelOffsets[r] = offs;
+  }
+  // start animation staggered
+  for(let r=0;r<5;r++){
+    const symDiv = document.getElementById('symbols-'+r);
+    // compute final translate Y such that middle row aligns correctly
+    const finalOffset = (reelOffsets[r] + Math.floor(Math.random()*reelStrips[r].length) + (40 + r*3)) % reelStrips[r].length;
+    // ensure finalOffset chosen randomly for unpredictability
+    const finalPos = -(finalOffset * 66);
+    // trigger reflow before transition
+    setTimeout(()=>{
+      symDiv.style.transition = 'transform ' + (700 + r*150 + Math.random()*300) + 'ms cubic-bezier(.18,.78,.26,1)';
+      symDiv.style.transform = 'translateY(' + finalPos + 'px)';
+    }, r*120);
+    // after animation end, snap to final and evaluate when last finishes
+    const totalTime = 900 + r*150 + Math.random()*300 + r*120;
+    setTimeout(()=>{
+      // snap the DOM to show the final window without huge offset values
+      // determine which triple is visible (middle row is row index 1)
+      // calculate visible start index from finalPos
+      const visibleStart = (Math.abs(finalOffset) + reelStrips[r].length) % reelStrips[r].length;
+      renderReelSymbols(r, visibleStart);
+      // if last reel, evaluate
+      if(r===4){
+        setTimeout(()=>{
+          evaluateSpinResult(currentBet);
+          isSpinning = false;
+          spinBtn.disabled = false;
+        }, 60);
+      }
+    }, totalTime + 50);
+  }
+}
+
+function evaluateSpinResult(betPaid){
+  // build visible grid 3x5
+  const grid = [[],[],[]];
+  for(let r=0;r<5;r++){
+    // look at the middle 3 of reelStrips based on current DOM (we used renderReelSymbols to set offsets)
+    const symDiv = document.getElementById('symbols-'+r);
+    // the visible triple corresponds to the first 3 children (since renderReelSymbols updates accordingly)
+    for(let row=0;row<3;row++){
+      grid[row].push(symDiv.children[row].textContentSymbol || symDiv.children[row].textContent);
+    }
+  }
+  // But we set textContent to emoji; need underlying symbol letter. Better to extract from reelStrips using stored offsets.
+  // Instead, reconstruct visible using renderReelSymbols' last used offsets: (we stored in reelOffsets earlier)
+  const visible = [[],[],[]];
+  for(let r=0;r<5;r++){
+    const start = reelOffsets[r] % reelStrips[r].length;
+    visible[0].push(reelStrips[r][(start)%reelStrips[r].length]);
+    visible[1].push(reelStrips[r][(start+1)%reelStrips[r].length]);
+    visible[2].push(reelStrips[r][(start+2)%reelStrips[r].length]);
+  }
+  // Evaluate paylines
+  let payout = 0;
+  let winningLines = [];
+  for(let li=0;li<paylines.length;li++){
+    const line = paylines[li];
+    const symbols = line.map((row, idx)=> visible[row][idx]);
+    const first = symbols[0];
+    if(first === scatterSymbol) continue;
+    let match = 1;
+    for(let k=1;k<symbols.length;k++){
+      if(symbols[k] === first) match++; else break;
+    }
+    if(match>=3 && PAYTABLE[first] && PAYTABLE[first][match]){
+      const linePayout = PAYTABLE[first][match];
+      payout += linePayout;
+      winningLines.push({line:li, symbol:first, match, linePayout});
+    }
+  }
+  // count scatters anywhere
+  let scatterCount=0;
+  for(let r=0;r<5;r++){
+    for(let row=0;row<3;row++){
+      if(visible[row][r] === scatterSymbol) scatterCount++;
+    }
+  }
+  if(scatterCount>=3){
+    const scatterPayouts = {3:2,4:5,5:15};
+    payout += scatterPayouts[Math.min(scatterCount,5)] || 0;
+    freeSpins += freeSpinBase;
+    log('Scatter! Awarded ' + freeSpinBase + ' free spins.');
+    freeSpinsEl.textContent = freeSpins;
+    // retrigger handled during free spins round execution below
+  }
+  // if free spin, apply multiplier (if betPaid === 0 we consider it free)
+  if(betPaid===0){
+    payout = payout * freeSpinMultiplier;
+  }
+  // credit payout
+  balance += payout;
+  updateBalance();
+  // show results
+  if(payout >= 50){
+    showBigWin(payout);
+    launchConfetti();
+  }
+  // log
+  let msg = 'Spin result: win ' + money(payout) + ' (scatter ' + scatterCount + ')';
+  if(winningLines.length>0){
+    msg += ' • Lines: ' + winningLines.map(w=> w.symbol + 'x' + w.match).join(', ');
+  }
+  log(msg);
+}
+
+function showBigWin(payout){
+  bigWinEl.textContent = 'BIG WIN! ' + money(payout);
+  bigWinEl.classList.add('show');
+  setTimeout(()=> bigWinEl.classList.remove('show'), 2200);
+}
+
+function updateBalance(){ balanceEl.textContent = money(balance); }
+
+function launchConfetti(){
+  // simple confetti pieces
+  for(let i=0;i<30;i++){
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = (Math.random()*100)+'%';
+    p.style.top = '-10%';
+    p.style.width = (6+Math.random()*12)+'px';
+    p.style.height = (8+Math.random()*18)+'px';
+    p.style.background = ['#ffde59','#ff6b6b','#6bffb8','#6bd0ff'][Math.floor(Math.random()*4)];
+    p.style.opacity = 1;
+    p.style.transform = 'rotate('+Math.floor(Math.random()*360)+'deg)';
+    confettiContainer.appendChild(p);
+    // animate
+    const fall = 2000 + Math.random()*1600;
+    p.animate([ {transform:'translateY(0) rotate(0deg)', opacity:1}, {transform:'translateY(110vh) rotate(720deg)', opacity:0} ], {duration:fall, easing:'cubic-bezier(.2,.8,.3,1)'});
+    setTimeout(()=> p.remove(), fall+100);
+  }
+}
+
+// wire up spin button
+spinBtn.addEventListener('click', ()=>{
+  if(freeSpins>0){
+    spinOnce();
+  } else if(balance >= bet){
+    spinOnce();
+  } else {
+    log('Not enough balance to spin.'); 
+  }
+});
+
+// keyboard quick-spin: Space
+window.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ e.preventDefault(); spinBtn.click(); } });
+
+// small initialization logs
+log('Welcome! Press SPIN or Space. Bet: ' + money(bet) + '. Good luck!');
+fsMulEl.textContent = freeSpinMultiplier + 'x';
+updateBalance();
+</script>
+</body>
+</html>
